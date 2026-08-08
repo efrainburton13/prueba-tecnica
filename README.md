@@ -1,3 +1,6 @@
+# Video de demostración:
+https://www.loom.com/share/c64acf01453e491f8e2b427f0bbeb18b
+
 # PTY — red social
 
 Prueba técnica de Líder Técnico Full Stack.
