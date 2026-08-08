@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: post-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/social_post}
+    username: ${DB_USER:social}
+    password: ${DB_PASSWORD:social}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: ${SERVER_PORT:8083}
+  error:
+    include-stacktrace: never
+  shutdown: graceful
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:cambia-este-secreto-de-desarrollo-de-32-bytes-minimo}
+    issuer: pty-auth
+    audience: pty-social
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+  public-paths:
+    - /ws/**
+
+clients:
+  profile-service:
+    base-url: ${PROFILE_SERVICE_URI:http://localhost:8082}
+    timeout-ms: 800
+
+app:
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+
+springdoc:
+  swagger-ui:
+    path: /docs
+    disable-swagger-default-url: true
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      path-mapping:
+        health: health
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: post-service
+  tracing:
+    sampling:
+      probability: 1.0

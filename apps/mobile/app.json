@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "PTY",
+    "slug": "pty",
+    "scheme": "pty",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pty.social"
+    },
+    "android": {
+      "package": "com.pty.social",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF"
+      },
+      "usesCleartextTraffic": true
+    },
+    "plugins": ["expo-secure-store"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

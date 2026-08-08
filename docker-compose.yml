@@ -1,0 +1,176 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: social-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-social}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-social}
+      POSTGRES_DB: ${POSTGRES_DB:-social}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-social} -d ${POSTGRES_DB:-social}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - social-net
+
+  auth-service:
+    build:
+      context: ./backend
+      dockerfile: auth-service/Dockerfile
+    image: pty/auth-service:1.0.0
+    container_name: social-auth
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/social_auth
+      DB_USER: ${POSTGRES_USER:-social}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-social}
+      SERVER_PORT: 8081
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-de-desarrollo-de-32-bytes-minimo}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      SPRING_PROFILES_ACTIVE: json
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - social-net
+
+  profile-service:
+    build:
+      context: ./backend
+      dockerfile: profile-service/Dockerfile
+    image: pty/profile-service:1.0.0
+    container_name: social-profile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/social_profile
+      DB_USER: ${POSTGRES_USER:-social}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-social}
+      SERVER_PORT: 8082
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-de-desarrollo-de-32-bytes-minimo}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      SPRING_PROFILES_ACTIVE: json
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8082/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - social-net
+
+  post-service:
+    build:
+      context: ./backend
+      dockerfile: post-service/Dockerfile
+    image: pty/post-service:1.0.0
+    container_name: social-post
+    depends_on:
+      postgres:
+        condition: service_healthy
+      profile-service:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/social_post
+      DB_USER: ${POSTGRES_USER:-social}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-social}
+      SERVER_PORT: 8083
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-de-desarrollo-de-32-bytes-minimo}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      PROFILE_SERVICE_URI: http://profile-service:8082
+      SPRING_PROFILES_ACTIVE: json
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - social-net
+
+  api-gateway:
+    build:
+      context: ./backend
+      dockerfile: api-gateway/Dockerfile
+    image: pty/api-gateway:1.0.0
+    container_name: social-gateway
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      profile-service:
+        condition: service_healthy
+      post-service:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      AUTH_SERVICE_URI: http://auth-service:8081
+      PROFILE_SERVICE_URI: http://profile-service:8082
+      POST_SERVICE_URI: http://post-service:8083
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-de-desarrollo-de-32-bytes-minimo}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:19006,http://localhost:8080}
+      SPRING_PROFILES_ACTIVE: json
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 45s
+    restart: unless-stopped
+    networks:
+      - social-net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: social-prometheus
+    profiles: ["observability"]
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+    networks:
+      - social-net
+
+networks:
+  social-net:
+    driver: bridge
+    name: social-net
+
+volumes:
+  postgres-data:
+    name: social-postgres-data
+  prometheus-data:
+    name: social-prometheus-data

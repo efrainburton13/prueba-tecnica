@@ -1,0 +1,32 @@
+# Contexto de build de las cuatro imágenes (el contexto es `backend/`).
+# Todo lo que no entre aquí se envía al demonio en cada build: cuanto menos, más rápido
+# y menos invalidación de caché.
+
+# Artefactos de compilación: el jar se construye DENTRO de la imagen, nunca se copia
+# uno de la máquina del desarrollador (sería irreproducible y dependería de su JDK).
+**/target/
+**/*.jar
+**/*.war
+
+# Control de versiones y metadatos
+.git
+.gitignore
+**/.gitignore
+
+# Documentación: no afecta al binario y cambiar un README no debe invalidar la caché.
+**/*.md
+
+# IDE / sistema operativo
+.idea/
+.vscode/
+**/*.iml
+.DS_Store
+
+# Entorno y secretos: NUNCA deben acabar dentro de una imagen.
+.env
+**/.env
+**/*.env.local
+
+# Logs y temporales
+**/*.log
+**/logs/

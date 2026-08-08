@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: api-gateway
+  main:
+    web-application-type: reactive
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:19006,http://localhost:8080}
+            allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            allowedHeaders: "*"
+            exposedHeaders: [X-Request-Id]
+            allowCredentials: true
+            maxAge: 3600
+      routes:
+        - id: auth
+          uri: ${AUTH_SERVICE_URI:http://localhost:8081}
+          predicates:
+            - Path=/api/auth/**
+        - id: profile
+          uri: ${PROFILE_SERVICE_URI:http://localhost:8082}
+          predicates:
+            - Path=/api/profiles/**
+        - id: post
+          uri: ${POST_SERVICE_URI:http://localhost:8083}
+          predicates:
+            - Path=/api/posts/**
+        - id: ws
+          uri: ${POST_SERVICE_URI:http://localhost:8083}
+          predicates:
+            - Path=/ws/**
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+gateway:
+  public-paths:
+    - /
+    - /api/auth/login
+    - /health
+    - /info
+    - /prometheus
+    - /metrics/**
+    - /docs/**
+    - /v3/api-docs/**
+    - /api-docs/**
+    - /swagger-ui/**
+    - /webjars/**
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:cambia-este-secreto-de-desarrollo-de-32-bytes-minimo}
+    issuer: pty-auth
+    audience: pty-social
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+
+springdoc:
+  swagger-ui:
+    path: /docs
+    disable-swagger-default-url: true
+    urls:
+      - name: auth-service
+        url: /api-docs/auth
+      - name: profile-service
+        url: /api-docs/profile
+      - name: post-service
+        url: /api-docs/post
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      path-mapping:
+        health: health
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: api-gateway
+  tracing:
+    sampling:
+      probability: 1.0
